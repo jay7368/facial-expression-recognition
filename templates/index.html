@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Facial expression recognition</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    .final { margin:0 0 1rem; padding:.75rem 1rem; border-radius:8px; background:#ffcc33; color:#111; }
+    .final strong { display:block; font-size:2rem; line-height:1.2; text-transform:capitalize; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>What is that face saying?</h1>
+  <p>Upload a photo or turn on your camera. The model estimates one of seven expressions for each face it finds.</p>
+
+  <div class="actions">
+    <label class="btn">Upload photo<input id="file" type="file" accept="image/jpeg,image/png"></label>
+    <button id="cam" class="btn alt">Start camera</button>
+  </div>
+
+  <p id="status" role="status">No photo yet.</p>
+  <div class="stage">
+    <canvas id="view" width="640" height="480"></canvas>
+    <div id="results"></div>
+  </div>
+  <p class="note">Results are estimates and are often wrong for fear, sad and disgust. Images are processed in memory and not saved.</p>
+</main>
+<video id="video" playsinline muted hidden></video>
+<script>
+const $ = id => document.getElementById(id);
+const view = $("view"), ctx = view.getContext("2d"), video = $("video");
+const frame = document.createElement("canvas");
+let stream = null, run = 0;
+
+async function analyse(source, w, h, id) {
+  const scale = Math.min(1, 800 / Math.max(w, h));
+  frame.width = w * scale; frame.height = h * scale;
+  frame.getContext("2d").drawImage(source, 0, 0, frame.width, frame.height);
+  const blob = await new Promise(r => frame.toBlob(r, "image/jpeg", 0.9));
+  const body = new FormData();
+  body.append("image", blob, "frame.jpg");
+  const res = await fetch("/predict", { method: "POST", body });
+  if (!res.ok) throw new Error("The server could not read this image.");
+  const data = await res.json();
+  if (id === run) draw(data);
+}
+
+function draw({ faces }) {
+  view.width = frame.width; view.height = frame.height;
+  ctx.drawImage(frame, 0, 0);
+  $("results").replaceChildren();
+  $("status").textContent = faces.length ? `Faces found: ${faces.length}` : "No face found. Try a front-facing, well-lit photo.";
+  faces.forEach((face, i) => {
+    const sorted = Object.entries(face.scores).sort((a, b) => b[1] - a[1]);
+    const [best, score] = sorted[0];  // highest percentage
+    const [x, y, w, h] = face.box;
+    const size = Math.max(14, view.width / 36);
+    const label = `${best} ${Math.round(score * 100)}%`;
+    ctx.strokeStyle = "#ffcc33"; ctx.lineWidth = size / 5; ctx.strokeRect(x, y, w, h);
+    ctx.font = `700 ${size}px sans-serif`;
+    ctx.fillStyle = "#ffcc33"; ctx.fillRect(x, y, ctx.measureText(label).width + 12, size + 8);
+    ctx.fillStyle = "#111"; ctx.fillText(label, x + 6, y + size);
+
+    const box = document.createElement("section");
+    box.innerHTML = `<h2>Face ${i + 1}</h2><p class="final">Final result<strong>${best} (${Math.round(score * 100)}%)</strong></p>` + sorted.map(([name, p]) =>
+      `<div class="row"><span>${name}</span><meter min="0" max="1" value="${p}"></meter><span>${Math.round(p * 100)}%</span></div>`).join("");
+    $("results").append(box);
+  });
+}
+
+function stop() {
+  run++;
+  stream?.getTracks().forEach(t => t.stop());
+  stream = null;
+  $("cam").textContent = "Start camera";
+}
+
+async function loop(id) {
+  if (id !== run) return;
+  try {
+    await analyse(video, video.videoWidth, video.videoHeight, id);
+    setTimeout(() => loop(id), 500);
+  } catch (e) { stop(); $("status").textContent = "Camera analysis stopped. Check your connection and try again."; }
+}
+
+$("cam").onclick = async () => {
+  if (stream) return stop();
+  const id = ++run;
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: true });
+    if (id !== run) return s.getTracks().forEach(t => t.stop());
+    stream = video.srcObject = s;
+    await video.play();
+    $("cam").textContent = "Stop camera";
+    loop(id);
+  } catch (e) { $("status").textContent = "Camera unavailable. Allow camera access in your browser."; }
+};
+
+$("file").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  stop();
+  const id = run;
+  $("status").textContent = "Analysing…";
+  try {
+    const img = await createImageBitmap(file);
+    await analyse(img, img.width, img.height, id);
+  } catch (err) { $("status").textContent = "Could not analyse that file. Try another JPG or PNG."; }
+  e.target.value = "";
+};
+</script>
+</body>
+</html>

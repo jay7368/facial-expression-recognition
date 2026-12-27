@@ -1,0 +1,20 @@
+:root { --bg:#eef0f7; --ink:#1b1d3a; --panel:#fff; --accent:#3d3bd6; --mark:#ffcc33; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#14152b; --ink:#eceefa; --panel:#1f2140; --accent:#6c6af0; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:1.05rem/1.55 "Bricolage Grotesque", system-ui, sans-serif; }
+main { max-width:1000px; margin:auto; padding:2.5rem 1.25rem; }
+h1 { font-size:clamp(2.2rem, 7vw, 4.2rem); line-height:1.02; margin:0 0 .5rem; }
+h2 { font-size:1.2rem; margin:0 0 .5rem; text-transform:capitalize; }
+p { max-width:60ch; }
+.actions { display:flex; gap:.75rem; flex-wrap:wrap; }
+.btn { font:inherit; font-weight:700; cursor:pointer; padding:.7rem 1.3rem; border-radius:8px; border:2px solid var(--accent); background:var(--accent); color:#fff; }
+.btn.alt { background:transparent; color:var(--ink); }
+.btn input { position:absolute; opacity:0; width:1px; }
+.btn:focus-within, .btn:focus-visible { outline:3px solid var(--mark); outline-offset:2px; }
+.stage { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:1.25rem; align-items:start; }
+canvas { width:100%; height:auto; background:var(--panel); border-radius:12px; }
+section { background:var(--panel); border-radius:12px; padding:1rem; margin-bottom:1rem; }
+.row { display:grid; grid-template-columns:5rem 1fr 3rem; gap:.5rem; align-items:center; }
+meter { width:100%; }
+.note { font-size:.9rem; opacity:.8; }
+@media (max-width:700px) { .stage { grid-template-columns:1fr; } }
